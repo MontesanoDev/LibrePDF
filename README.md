@@ -1,6 +1,6 @@
-# LibrePDF
-
 <div align="center">
+  <img src="https://github.com/user-attachments/assets/9d024792-f2d4-4eed-b360-9dba5f76a70f" alt="LibrePDF Logo" width="160" />
+  <h1>LibrePDF</h1>
   <p><strong>Your offline, privacy-first PDF swiss army knife.</strong></p>
   <p>Zero cloud. Zero tracking. Zero Electron.</p>
   
