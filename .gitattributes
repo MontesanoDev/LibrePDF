@@ -1,0 +1,16 @@
+# Store text files with LF in the repository; checkouts use the platform default.
+* text=auto
+
+# Scripts that must keep a fixed line ending on every platform.
+mvnw text eol=lf
+*.sh text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binary files: never convert line endings.
+*.pdf binary
+*.jar binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
