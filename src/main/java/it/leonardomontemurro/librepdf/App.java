@@ -18,15 +18,22 @@
 package it.leonardomontemurro.librepdf;
 
 import it.leonardomontemurro.librepdf.ui.ViewController;
-import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.scene.Scene;
 import javafx.stage.Stage;
 
-public class App extends Application {
-    @Override
-    public void start(Stage primaryStage){
+public class App {
+    static void main() {
+        System.getProperties().putIfAbsent("javafx.enablePreview", "true");
+        Platform.startup(App::showWindow);
+    }
+
+    private static void showWindow() {
+        Stage primaryStage = new Stage();
         ViewController viewController = new ViewController(primaryStage);
         primaryStage.setTitle("LibrePDF");
-        primaryStage.setScene(viewController.getView().getScene());
+        Scene scene = viewController.getView().getScene();
+        primaryStage.setScene(scene);
         primaryStage.setMinWidth(viewController.getView().getMinWidth());
         primaryStage.setMinHeight(viewController.getView().getMinHeight());
         primaryStage.centerOnScreen();
