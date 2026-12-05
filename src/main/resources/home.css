@@ -232,16 +232,28 @@
     -fx-border-color: #FFD700;
 }
 
-.fileCard:hover {
+.fileCard:hover,
+.fileCard:drop-target {
     -fx-border-color: #bd93f9;
     -fx-background-color: rgba(189, 147, 249, 0.1);
 }
 
-.fileCard:pressed {
+.fileCard:pressed,
+.fileCard:dragging {
     -fx-border-color: #a37cf0;
     -fx-background-color: rgba(189, 147, 249, 0.3);
     -fx-scale-x: 0.98;
     -fx-scale-y: 0.98;
+}
+
+.fileCard:dragging {
+    -fx-cursor: closed-hand;
+    -fx-opacity: 0.8;
+}
+
+.insertionLine {
+    -fx-background-color: #bd93f9;
+    -fx-background-radius: 2px;
 }
 
 .pdfIcon {

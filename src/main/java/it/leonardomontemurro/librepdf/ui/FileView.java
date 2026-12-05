@@ -19,19 +19,33 @@
 package it.leonardomontemurro.librepdf.ui;
 
 import it.leonardomontemurro.librepdf.util.I18N;
+import javafx.animation.Interpolator;
+import javafx.animation.ParallelTransition;
+import javafx.animation.TranslateTransition;
+import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
+import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.*;
 import javafx.scene.text.TextAlignment;
+import javafx.util.Duration;
 
 import java.io.File;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 public class FileView {
+    private static final PseudoClass DRAGGING = PseudoClass.getPseudoClass("dragging");
+    private static final PseudoClass DROP_TARGET = PseudoClass.getPseudoClass("drop-target");
     private final BorderPane borderPane = new BorderPane();
     private final FlowPane flowPane = new FlowPane();
+    private final Region insertionLine = new Region();
     private final ScrollPane scrollPane = new ScrollPane();
     private final VBox sideRight = new VBox();
     private final Button operationButton = new Button();
@@ -51,6 +65,10 @@ public class FileView {
     private final SplitField splitField = new SplitField();
     private final PassField passwordField = new PassField();
     private Runnable onOperationStarted;
+    private ParallelTransition reorderAnimation;
+    private FileCard grabbedCard;
+    private Point2D grabPoint;
+    private Node markedCard;
 
     public FileView() {
         initializeFileViewScene();
@@ -103,7 +121,11 @@ public class FileView {
     }
 
     private void buildScrollPane() {
-        scrollPane.setContent(flowPane);
+        insertionLine.getStyleClass().add("insertionLine");
+        insertionLine.setManaged(false);
+        insertionLine.setMouseTransparent(true);
+        insertionLine.setVisible(false);
+        scrollPane.setContent(new StackPane(flowPane, insertionLine));
         scrollPane.setFitToWidth(true);
         scrollPane.setFitToHeight(true);
 
@@ -196,19 +218,153 @@ public class FileView {
         splitOptions.setVisible(visible);
     }
 
-    boolean isFileViewVisible() {
-        return borderPane.isVisible();
-    }
-
     void setMetadataInfoVisible(Boolean visible) {
         metadataFields.setVisible(visible);
     }
 
-    TextField buildCard(File file, int count){
-        FileCard fileCard = new FileCard(file, count);
-        flowPane.getChildren().add(fileCard);
+    TextField buildCard(File file, int count, BiConsumer<Integer, Integer> onReorder) {
+        FileCard card = new FileCard(file, count);
+        enableCardReorder(card, onReorder);
+        flowPane.getChildren().add(card);
+        return card.getTextFields();
+    }
 
-        return fileCard.getTextFields();
+    private void enableCardReorder(FileCard card, BiConsumer<Integer, Integer> onReorder) {
+        card.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
+            TextField order = card.getTextFields();
+            if (event.getButton() != MouseButton.PRIMARY
+                    || (order.isEditable() && order.contains(order.sceneToLocal(event.getSceneX(), event.getSceneY())))) {
+                return;
+            }
+            if (reorderAnimation != null) {
+                reorderAnimation.jumpTo(reorderAnimation.getTotalDuration());
+            }
+            grabbedCard = card;
+            grabPoint = flowPane.sceneToLocal(event.getSceneX(), event.getSceneY());
+            card.pseudoClassStateChanged(DRAGGING, true);
+            card.setViewOrder(-1);
+            scrollPane.setPannable(false);
+        });
+
+        card.addEventFilter(MouseEvent.MOUSE_DRAGGED, event -> {
+            if (card == grabbedCard && !event.isStillSincePress()) {
+                Point2D point = flowPane.sceneToLocal(event.getSceneX(), event.getSceneY());
+                card.setTranslateX(point.getX() - grabPoint.getX());
+                card.setTranslateY(point.getY() - grabPoint.getY());
+                showDrop(findDrop(card, point));
+                event.consume();
+            }
+        });
+
+        card.addEventFilter(MouseEvent.MOUSE_RELEASED, event -> {
+            if (event.getButton() != MouseButton.PRIMARY || card != grabbedCard) {
+                return;
+            }
+            releaseCard();
+            if (event.isStillSincePress()) {
+                return;
+            }
+            Drop drop = findDrop(card, flowPane.sceneToLocal(event.getSceneX(), event.getSceneY()));
+            int from = flowPane.getChildren().indexOf(card);
+            int to = drop == null ? from : drop.index();
+            animateReorder(from, to);
+            if (from != to) {
+                onReorder.accept(from, to);
+            }
+            event.consume();
+        });
+    }
+
+    private record Drop(Node target, boolean after, int index) {}
+
+    private Drop findDrop(FileCard source, Point2D point) {
+        var cards = flowPane.getChildren();
+        int from = cards.indexOf(source);
+        double x = point.getX();
+        double y = point.getY();
+        Node viewport = scrollPane.lookup(".viewport");
+        Point2D viewportPoint = viewport.sceneToLocal(flowPane.localToScene(point));
+        if (!viewport.contains(viewportPoint)) {
+            return null;
+        }
+        for (int i = 0; i < cards.size(); i++) {
+            Node target = cards.get(i);
+            if (target == source) {
+                continue;
+            }
+            Bounds bounds = target.getLayoutBounds();
+            double left = target.getLayoutX();
+            double right = left + bounds.getWidth();
+            double top = target.getLayoutY();
+            if (x < left - flowPane.getHgap() / 2 || x > right + flowPane.getHgap() / 2
+                    || y < top - flowPane.getVgap() / 2 || y > top + bounds.getHeight() + flowPane.getVgap() / 2) {
+                continue;
+            }
+            // Inside a card, take its position. In a gap, insert at the facing edge.
+            boolean after = x > right || (x >= left && from < i);
+            int index = i + (after ? 1 : 0);
+            if (from < index) {
+                index--;
+            }
+            return index == from ? null : new Drop(target, after, index);
+        }
+        return null;
+    }
+
+    private void showDrop(Drop drop) {
+        if (markedCard != null) {
+            markedCard.pseudoClassStateChanged(DROP_TARGET, false);
+        }
+        markedCard = drop == null ? null : drop.target();
+        insertionLine.setVisible(drop != null);
+        if (drop != null) {
+            markedCard.pseudoClassStateChanged(DROP_TARGET, true);
+            Bounds bounds = markedCard.getLayoutBounds();
+            double edge = markedCard.getLayoutX() + (drop.after() ? bounds.getWidth() + 2 : -6);
+            double x = Math.clamp(edge, 0, Math.max(0, flowPane.getWidth() - 4));
+            insertionLine.resizeRelocate(x, markedCard.getLayoutY(), 4, bounds.getHeight());
+        }
+    }
+
+    private void releaseCard() {
+        if (grabbedCard != null) {
+            grabbedCard.pseudoClassStateChanged(DRAGGING, false);
+            grabbedCard.setViewOrder(0);
+            grabbedCard = null;
+        }
+        scrollPane.setPannable(true);
+        showDrop(null);
+    }
+
+    private void animateReorder(int from, int to) {
+        var cards = flowPane.getChildren();
+        List<Node> previousOrder = List.copyOf(cards);
+        List<Point2D> previousPositions = previousOrder.stream()
+                .map(card -> new Point2D(card.getLayoutX() + card.getTranslateX(),
+                        card.getLayoutY() + card.getTranslateY()))
+                .toList();
+        if (reorderAnimation != null) {
+            reorderAnimation.stop();
+        }
+        if (from != to) {
+            cards.add(to, cards.remove(from));
+        }
+        flowPane.layout();
+
+        reorderAnimation = new ParallelTransition();
+        for (int i = 0; i < previousOrder.size(); i++) {
+            Node card = previousOrder.get(i);
+            Point2D position = previousPositions.get(i);
+            card.setTranslateX(position.getX() - card.getLayoutX());
+            card.setTranslateY(position.getY() - card.getLayoutY());
+
+            TranslateTransition slide = new TranslateTransition(Duration.millis(180), card);
+            slide.setToX(0);
+            slide.setToY(0);
+            slide.setInterpolator(Interpolator.EASE_OUT);
+            reorderAnimation.getChildren().add(slide);
+        }
+        reorderAnimation.play();
     }
 
     private void handleBlankPassword() {
@@ -251,6 +407,11 @@ public class FileView {
     }
 
     void clearFlowPane() {
+        releaseCard();
+        if (reorderAnimation != null) {
+            reorderAnimation.stop();
+            reorderAnimation = null;
+        }
         flowPane.getChildren().clear();
     }
 

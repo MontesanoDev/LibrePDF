@@ -24,7 +24,6 @@ import it.leonardomontemurro.librepdf.util.FileService;
 import it.leonardomontemurro.librepdf.util.InputSC;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.Cursor;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
@@ -122,15 +121,23 @@ public class ViewController {
         checkOperation();
         int count = 1;
         for(File file : pdfFiles){
-            TextField textField = fileView.buildCard(file, count);
+            TextField textField = fileView.buildCard(file, count, this::reorderFiles);
             textFields.add(textField);
-            if(!(currentOperation == MERGE)) {
+            if (currentOperation != MERGE) {
                 textField.setEditable(false);
-                textField.setCursor(Cursor.HAND);
+                textField.setMouseTransparent(true);
             }
             count++;
         }
         clearScene();
+    }
+
+    private void reorderFiles(int from, int to) {
+        pdfFiles.add(to, pdfFiles.remove(from));
+        textFields.add(to, textFields.remove(from));
+        for (int i = 0; i < textFields.size(); i++) {
+            textFields.get(i).setText(Integer.toString(i + 1));
+        }
     }
 
     private void showInfo() {
@@ -183,12 +190,6 @@ public class ViewController {
     }
 
     private void onOperationStarted() {
-        if (currentOperation == PdfOperation.MERGE) {
-            if (!fileService.orderFiles(pdfFiles, textFields)) {
-                return;
-            }
-        }
-
         switch (currentOperation) {
             case METADATA -> pdfEngine.editMetadata(
                     pdfFiles,
@@ -200,7 +201,12 @@ public class ViewController {
             case PROTECT -> pdfEngine.protectFile(pdfFiles, fileView.getPassword());
             case UNLOCK -> pdfEngine.unprotectFile(pdfFiles, fileView.getPassword());
             case PDFTOJPEG -> pdfEngine.convertToJpeg(pdfFiles, fileView.getDpi());
-            case MERGE -> pdfEngine.mergeFile(pdfFiles);
+            case MERGE -> {
+                List<File> orderedFiles = new ArrayList<>(pdfFiles);
+                if (fileService.orderFiles(orderedFiles, textFields)) {
+                    pdfEngine.mergeFile(orderedFiles);
+                }
+            }
             case FLATTEN -> pdfEngine.flattenFile(pdfFiles);
             case SPLIT -> {
                 if(fileView.isSplitAllPagesSelected()) {
