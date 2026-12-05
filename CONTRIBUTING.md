@@ -1,12 +1,6 @@
 # Contributing to LibrePDF
 
-Thanks for your interest in LibrePDF! Contributions are welcome — but with a clear philosophy.
-
-## Philosophy
-
-LibrePDF has reached its 8 core features (Merge, Split, Flatten, PDF Info, Clean Metadata, PDF to JPEG, Protect, Unlock). **The feature scope is closed.** From here on, the focus is polish: fixing bugs, improving UX, adding translations, and keeping the codebase clean.
-
-Better 8 polished features than 15 half-broken ones.
+Thanks for your interest in LibrePDF!
 
 ## What's welcome
 
@@ -18,8 +12,9 @@ Better 8 polished features than 15 half-broken ones.
 - **Tests** — more coverage is always welcome.
 
 ## What's out of scope
-
+### For Now:
 - **New PDF operations** (OCR, watermark, redact, compress, rotate, etc.). Please don't open PRs for these — they won't be merged.
+### Forever:
 - **Anything that makes a network call.** No cloud sync, no telemetry, no "AI assistants", no update checks, no analytics, no remote anything. PRs that introduce HTTP calls will be nuked on sight.
 - **Changes to the threat model.** LibrePDF is and stays a single-user offline app.
 
