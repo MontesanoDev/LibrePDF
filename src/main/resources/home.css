@@ -1,3 +1,76 @@
+.titleBar {
+    -fx-pref-height: 42px;
+    -fx-padding: 6px 8px;
+    -fx-background-color: -color-bg-default;
+    -fx-border-width: 0;
+    -fx-background-insets: 0;
+}
+
+.titleBar .label {
+    -fx-text-fill: #f0f3f6;
+    -fx-font-weight: bold;
+}
+
+.windowButton {
+    -fx-pref-width: 36px;
+    -fx-pref-height: 30px;
+    -fx-padding: 0;
+    -fx-background-color: transparent;
+    -fx-background-radius: 6px;
+    -fx-background-insets: 0;
+    -fx-border-radius: 6px;
+    -fx-border-color: transparent;
+    -fx-effect: none;
+    -fx-cursor: hand;
+    transition: -fx-background-color 100ms ease;
+}
+
+.windowButton:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+}
+
+.windowButton:pressed {
+    -fx-background-color: rgba(255, 255, 255, 0.05);
+}
+
+.windowButton.close:hover {
+    -fx-background-color: #c42b1c;
+}
+
+.windowButton.close:pressed {
+    -fx-background-color: #a8271a;
+}
+
+.windowButton:focus-visible {
+    -fx-border-color: #bd93f9;
+}
+
+.windowGlyph {
+    -fx-pref-width: 10px;
+    -fx-pref-height: 10px;
+    -fx-background-color: -color-fg-muted;
+}
+
+.windowButton:hover .windowGlyph {
+    -fx-background-color: #f0f6fc;
+}
+
+.minimize .windowGlyph {
+    -fx-pref-height: 1px;
+}
+
+.maximize .windowGlyph {
+    -fx-shape: "M0 0H10V10H0Z M1 1V9H9V1Z";
+}
+
+.maximize:maximized .windowGlyph {
+    -fx-shape: "M0 2H8V10H0Z M1 3V9H7V3Z M2 0H10V8H8V7H9V1H3V2H2Z";
+}
+
+.close .windowGlyph {
+    -fx-shape: "M0.7 0L5 4.3L9.3 0L10 0.7L5.7 5L10 9.3L9.3 10L5 5.7L0.7 10L0 9.3L4.3 5L0 0.7Z";
+}
+
 .homeButton {
     -fx-background-radius: 20px;
     -fx-border-radius: 18px;
